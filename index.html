@@ -6326,7 +6326,8 @@ const DMG_EQUIV_DEFS = [
   DMG_FIELDS.forEach(([key, label]) => {
     const d = document.createElement('div');
     d.className = 'dmg-field';
-    d.innerHTML = `<div class="dmg-label">${label}</div><input class="dmg-input" id="di_${key}" type="number" step="any" placeholder="0" />`;
+    const ph = key === 'skillDmg' ? '200 if blank' : key === 'skillHit' ? '1 if blank' : '0';
+    d.innerHTML = `<div class="dmg-label">${label}</div><input class="dmg-input" id="di_${key}" type="number" step="any" placeholder="${ph}" />`;
     form.appendChild(d);
     d.querySelector('input').addEventListener('input', () => dmgSyncSliderFromInput(key, true));
   });
@@ -6540,7 +6541,7 @@ function dmgCalculate() {
   document.getElementById('dmgBreak').innerHTML = `<table class="eff-table"><thead><tr><th></th><th>Normal</th><th>Crit</th></tr></thead><tbody>${d.stages.map(([n, x]) => `<tr><td>${n}</td><td>${fmt(x.nonCrit)}</td><td>${fmt(x.crit)}</td></tr>`).join('')}</tbody></table>`;
   dmgFoodSync();
   dmgSave();
-  document.getElementById('dmgIedNote').innerHTML = `Total Ignore Defense: <b>${(dmgIedTotal(stats) * 100).toFixed(2)}%</b> · level modifier ×${d.bm.level.toFixed(3)} · defense ×${d.bm.def.toFixed(3)}<br>Crit roll per line: ${fmtR(d.critMin, d.critMax)} (boss ${fmtR(d.bossCritMin, d.bossCritMax)}). Only boss damage uses these; leave a level blank to skip the level penalty.`;
+  document.getElementById('dmgIedNote').innerHTML = `Total Ignore Defense: <b>${(dmgIedTotal(stats) * 100).toFixed(2)}%</b> · level modifier ×${d.bm.level.toFixed(3)} · defense ×${d.bm.def.toFixed(3)}<br>Only boss damage uses these; leave a level blank to skip the level penalty.`;
   dmgRenderEquivalency(stats, d.bossAvg);
   dmgRenderEfficiency(stats);
   return { stats, d };
@@ -6673,6 +6674,10 @@ function dmgReset() {
   DMG_HYPER.forEach(([k]) => document.getElementById('dh_' + k).value = '');
   document.getElementById('dmgRanges').textContent = ''; document.getElementById('dmgBreak').textContent = '';
   try { localStorage.removeItem('msm_dmg'); } catch (e) {}
+  if (dmgMag) { dmgMag = false; document.getElementById('dmgClassBtn').textContent = 'Physical class'; dmgBuildFood(); }
+  DMG_EFF_ROWS.forEach(([k, , st]) => { dmgEffSteps[k] = st; });
+  document.getElementById('dmgIedNote').textContent = 'Only boss damage uses these. Leave a level blank to skip the level penalty.';
+  document.getElementById('dmgEff').textContent = 'Enter ATK and stats to see what each stat is worth.';
   dmgFoodSync();
   DMG_RESULTS.forEach(([key]) => document.getElementById(key).textContent = '—');
   const eq = document.getElementById('dmgEquivOut');
@@ -6828,7 +6833,7 @@ async function dmgRunOCR() {
 }
 
 function dmgUseSample() {
-  const demo = `ATK 40231\nATK Increase 18%\nDamage Increase 12%\nBoss ATK 30%\nSkill Damage 210%\nHit Count 8\nCrit Rate 65%\nCrit Damage 120%\nFinal Damage 16%\nSkill Final Damage 8%`;
+  const demo = `PHY ATK 40231\nPHY ATK Increase 18%\nPHY DMG Increase 12%\nBoss ATK 30%\nSkill Damage 210%\nHit Count 8\nCrit Rate 65%\nCrit Damage 120%\nFinal Damage 16%\nSkill Final Damage 8%`;
   dmgApply(dmgExtract(demo)); dmgCalculate();
   document.getElementById('dmgOcrStatus').textContent = 'Demo stats applied — feel free to edit.';
 }
