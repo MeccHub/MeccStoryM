@@ -282,6 +282,15 @@ body {
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 .dmg-input:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(78,203,113,0.12); }
+.eff-wrap { overflow-x: auto; }
+.eff-table { width: 100%; border-collapse: collapse; font-size: 13px; font-weight: 700; color: var(--text); }
+.eff-table th { text-align: left; font-size: 11px; text-transform: uppercase; color: var(--text-dim); padding: 6px; }
+.eff-table td { padding: 5px 6px; border-top: 1px solid rgba(148,163,184,.15); white-space: nowrap; }
+.eff-table td.eff-na { color: var(--text-dim); }
+.eff-step { width: 72px; padding: 4px 6px; }
+.eff-bar { position: relative; min-width: 140px; height: 22px; border-radius: 6px; background: rgba(148,163,184,.12); overflow: hidden; }
+.eff-bar i { position: absolute; inset: 0 auto 0 0; opacity: .55; }
+.eff-bar span { position: relative; display: block; padding: 2px 8px; line-height: 18px; }
 .dmg-check { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; font-weight: 700; color: var(--text); }
 .dmg-select {
   appearance: none; -webkit-appearance: none; cursor: pointer;
@@ -5135,6 +5144,13 @@ Boss ATK: 0.25 / 4.5 ≈ +5.56%</pre>
         </div>
       </details>
 
+      <!-- Row 2b: Stat efficiency -->
+      <div class="dmg-panel">
+        <div class="dmg-panel-title"><div class="dmg-dot dot-sky-s"></div> Stat Efficiency</div>
+        <div class="dmg-ocr-status" style="margin-top:0;">Damage gained by raising one stat at a time. Set each step to the line you might roll. Uses your base stats (food left out).</div>
+        <div id="dmgEff" style="margin-top:10px;"></div>
+      </div>
+
       <!-- Row 3: Stat equivalency -->
       <div class="dmg-panel">
         <div class="dmg-panel-title"><div class="dmg-dot dot-sky-s"></div> Stat Equivalency</div>
@@ -6448,8 +6464,41 @@ function dmgCalculate() {
   const fmtR = (a, b) => `${fmt(a)} – ${fmt(b)}`;
   document.getElementById('dmgIedNote').innerHTML = `Total Ignore Defense: <b>${(dmgIedTotal(stats) * 100).toFixed(2)}%</b> · level modifier ×${d.bm.level.toFixed(3)} · defense ×${d.bm.def.toFixed(3)}<br>Crit roll per line: ${fmtR(d.critMin, d.critMax)} (boss ${fmtR(d.bossCritMin, d.bossCritMax)}). Only boss damage uses these; leave a level blank to skip the level penalty.`;
   dmgRenderEquivalency(stats, d.bossAvg);
+  dmgRenderEfficiency(stats);
   return { stats, d };
 }
+
+// Stat efficiency: re-run the formula with one stat raised by its step. Steps are kept while the page is open.
+const DMG_EFF_ROWS = [['atk', 'PHY / MAG ATK', 100, ''], ['atkIncrease', 'ATK Increase %', 1, '%'], ['dmgIncrease', 'Damage Increase %', 1, '%'],
+  ['bossAtk', 'Boss ATK %', 1, '%'], ['critRate', 'Crit Rate %', 1, '%'], ['critDmg', 'Crit Damage %', 1, '%'], ['finalDmg', 'Final Damage %', 1, '%'],
+  ['ied', 'Ignore Defense %', 1, '%']];
+const dmgEffSteps = Object.fromEntries(DMG_EFF_ROWS.map(([k, , st]) => [k, st]));
+function dmgRenderEfficiency(stats) {
+  const out = document.getElementById('dmgEff');
+  const base = { ...stats, food: {} }, d0 = dmgCompute(base);
+  if (!d0.avg) { out.textContent = 'Enter ATK and stats to see what each stat is worth.'; return; }
+  const rows = DMG_EFF_ROWS.map(([k, label, , unit]) => {
+    const step = dmgEffSteps[k], up = { ...base, [k]: (base[k] || 0) + step };
+    if (k === 'ied') up.ied = Math.min(100, up.ied);
+    const d = dmgCompute(up);
+    const mob = k === 'bossAtk' || k === 'ied' ? null : (d.avg / d0.avg - 1) * 100;
+    const boss = d0.bossAvg ? (d.bossAvg / d0.bossAvg - 1) * 100 : 0;
+    return { k, label, unit, step, mob, boss };
+  });
+  const maxMob = Math.max(...rows.map(r => r.mob || 0)), maxBoss = Math.max(...rows.map(r => r.boss));
+  const top = Math.max(maxMob, maxBoss, 1e-9);
+  const cell = (v, best, color) => v === null ? '<td class="eff-na">—</td>'
+    : `<td><div class="eff-bar"><i style="width:${Math.max(0, v) / top * 100}%;background:${color}"></i><span>${v >= 0 ? '+' : ''}${v.toFixed(2)}%${v === best && v > 0 ? ' ★' : ''}</span></div></td>`;
+  out.innerHTML = `<div class="eff-wrap"><table class="eff-table"><thead><tr><th>Stat</th><th>Step</th><th>Normal monsters</th><th>Boss</th></tr></thead><tbody>` +
+    rows.map(r => `<tr><td>${r.label}</td><td><input class="dmg-input eff-step" type="number" step="any" data-eff="${r.k}" value="${r.step}"></td>${cell(r.mob, maxMob, '#38bdf8')}${cell(r.boss, maxBoss, '#f97316')}</tr>`).join('') +
+    `</tbody></table></div><div class="dmg-ocr-status">★ = best gain at these steps. Brackets multiply, so the stat you have least of usually gains most. Ignore Defense only shows with a Boss Defense set.</div>`;
+}
+document.addEventListener('change', e => {
+  const k = e.target.dataset && e.target.dataset.eff;
+  if (!k) return;
+  dmgEffSteps[k] = Number(e.target.value) || 0;
+  dmgCalculate();
+});
 
 function dmgFmtEquiv(value, unit) {
   if (value == null || !Number.isFinite(value)) return 'N/A';
