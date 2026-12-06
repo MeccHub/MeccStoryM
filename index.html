@@ -282,6 +282,16 @@ body {
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 .dmg-input:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(78,203,113,0.12); }
+.eff-wrap { overflow-x: auto; }
+.eff-table { width: 100%; border-collapse: collapse; font-size: 13px; font-weight: 700; color: var(--text); }
+.eff-table th { text-align: left; font-size: 11px; text-transform: uppercase; color: var(--text-dim); padding: 6px; }
+.eff-table td { padding: 5px 6px; border-top: 1px solid rgba(148,163,184,.15); white-space: nowrap; }
+.eff-table td.eff-na { color: var(--text-dim); }
+.eff-step { width: 72px; padding: 4px 6px; }
+.eff-bar { position: relative; min-width: 140px; height: 22px; border-radius: 6px; background: rgba(148,163,184,.12); overflow: hidden; }
+.eff-bar i { position: absolute; inset: 0 auto 0 0; opacity: .55; }
+.eff-bar span { position: relative; display: block; padding: 2px 8px; line-height: 18px; }
+.dmg-check { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; font-weight: 700; color: var(--text); }
 .dmg-select {
   appearance: none; -webkit-appearance: none; cursor: pointer;
   padding-right: 28px;
@@ -4650,7 +4660,7 @@ body[data-theme="dark"] #tab-guide .gg-card {
 
             <div class="df-note"><b>2) Formula view</b></div>
             <div class="df-note">Crit scaling:</div>
-            <pre style="margin:0;background:#f8f4ff;border:1px solid #ede0ff;border-radius:8px;padding:8px;white-space:pre-wrap;">Avg ≈ Base × [1 + C × (0.2 + CD)]</pre>
+            <pre style="margin:0;background:#f8f4ff;border:1px solid #ede0ff;border-radius:8px;padding:8px;white-space:pre-wrap;">Avg ≈ Base × [1 + C × (0.25 + CD)]</pre>
             <div class="df-note">Boss ATK scaling:</div>
             <pre style="margin:0;background:#f8f4ff;border:1px solid #ede0ff;border-radius:8px;padding:8px;white-space:pre-wrap;">Boss Multiplier = (1 + ATK% + SkillDMG × BossATK%)</pre>
 
@@ -4658,11 +4668,11 @@ body[data-theme="dark"] #tab-guide .gg-card {
 
             <div class="df-note"><b>4) Exact breakeven formula</b></div>
             <div class="df-note">Let: C = CritRate, CD = CritDMG, A = ATK%, S = SkillDMG/100, B = BossATK, ΔCD = Crit DMG gain, ΔB = Boss ATK gain.</div>
-            <pre style="margin:0;background:#f8f4ff;border:1px solid #ede0ff;border-radius:8px;padding:8px;white-space:pre-wrap;">Crit gain: (C × ΔCD) / (1 + C × (0.2 + CD))
+            <pre style="margin:0;background:#f8f4ff;border:1px solid #ede0ff;border-radius:8px;padding:8px;white-space:pre-wrap;">Crit gain: (C × ΔCD) / (1 + C × (0.25 + CD))
 Boss gain: (S × ΔB) / (1 + A + S × B)
 
 Crit > Boss if:
-(C × ΔCD) / (1 + C × (0.2 + CD)) > (S × ΔB) / (1 + A + S × B)</pre>
+(C × ΔCD) / (1 + C × (0.25 + CD)) > (S × ΔB) / (1 + A + S × B)</pre>
 
             <div class="df-note"><b>5) Example (100% Crit Rate, 250% Skill Damage)</b></div>
             <div class="df-note">Using real emblem values: Ruthless Lv5 = <b>+20% CD</b>, Domination Lv5 = <b>+10% Boss ATK</b>.</div>
@@ -5103,6 +5113,24 @@ Boss ATK: 0.25 / 4.5 ≈ +5.56%</pre>
 
       </div>
 
+      <!-- Row 1b: Boss target, Ignore Defense, food -->
+      <div class="dmg-main-grid">
+        <div class="dmg-panel" style="margin-bottom:0;">
+          <div class="dmg-panel-title"><div class="dmg-dot dot-orange-s"></div> Boss Target &amp; Ignore Defense</div>
+          <div class="dmg-form" id="dmgTargetForm"></div>
+          <label class="dmg-check"><input type="checkbox" id="di_nodeIed" onchange="dmgCalculate()"> Node IED (+15%, skill node Lv 40+)</label>
+          <label class="dmg-check"><input type="checkbox" id="di_smash4" onchange="dmgCalculate()"> Defense Smash 4 (+25%)</label>
+          <div class="dmg-ocr-status" id="dmgIedNote">Only boss damage uses these. Leave a level blank to skip the level penalty.</div>
+        </div>
+        <div class="dmg-panel" style="margin-bottom:0;">
+          <div class="dmg-panel-title"><div class="dmg-dot dot-green-s"></div> Food Buffs</div>
+          <div class="dmg-form" id="dmgFoodForm"></div>
+          <div class="dmg-label" style="margin-top:8px;">Stack with everything</div>
+          <div id="dmgFoodStack"></div>
+          <div class="dmg-ocr-status">Regular foods replace each other per stat (one per row). Enter your stats without food; the buffs are added on top.</div>
+        </div>
+      </div>
+
       <!-- Row 2: Live sliders -->
       <details class="dmg-panel dmg-collapsible">
         <summary class="dmg-panel-summary">
@@ -5115,6 +5143,13 @@ Boss ATK: 0.25 / 4.5 ≈ +5.56%</pre>
           <div class="dmg-slider-grid" id="dmgSliderGrid"></div>
         </div>
       </details>
+
+      <!-- Row 2b: Stat efficiency -->
+      <div class="dmg-panel">
+        <div class="dmg-panel-title"><div class="dmg-dot dot-sky-s"></div> Stat Efficiency</div>
+        <div class="dmg-ocr-status" style="margin-top:0;">Damage gained by raising one stat at a time. Set each step to the line you might roll. Uses your base stats (food left out).</div>
+        <div id="dmgEff" style="margin-top:10px;"></div>
+      </div>
 
       <!-- Row 3: Stat equivalency -->
       <div class="dmg-panel">
@@ -5167,11 +5202,15 @@ Boss ATK: 0.25 / 4.5 ≈ +5.56%</pre>
         <div class="dmg-formula">
 <pre>base        = ATK × (SkillDMG/100) × (1 + DMG%/100) × (1 + FinalDMG%/100 + SkillFinalDMG%/100) × (1 + ATK%/100)
 nonCrit     = base × HitCount
-crit        = base × (1.2 + CritDMG%/100) × HitCount
+crit        = base × (1.25 + CritDMG%/100) × HitCount   (crits roll 1.0–1.5 + CritDMG; 1.25 is the average; capped by Max Damage)
 avg         = (1 − CritRate%/100) × nonCrit + (CritRate%/100) × crit
 
 bossBase    = ATK × (SkillDMG/100) × (1 + DMG%/100) × (1 + FinalDMG%/100 + SkillFinalDMG%/100) × (1 + ATK%/100 + (SkillDMG/100 × BossATK%/100))
-bossAvg     = (1 − CritRate%/100) × bossNonCrit + (CritRate%/100) × bossCrit
+bossBase   ×= LevelMod × (1 − PDR × (1 − IED))
+LevelMod    = 1 − R(bossLv) / (R(yourLv) + R(bossLv))   (R = defense rating by level)
+IED         = 1 − (1 − stat IED)(0.85 if Node IED)(0.75 if Defense Smash 4)
+bossAvg     = (1 − (CritRate% − CritRes%)/100) × bossNonCrit + ((CritRate% − CritRes%)/100) × bossCrit
+Food buffs are added to ATK% / DMG% / Boss ATK% / Crit Rate / Crit DMG first.
 
 Per-line    = Total ÷ HitCount</pre>
         </div>
@@ -6192,6 +6231,28 @@ const DMG_FIELDS = [
   ['skillFinalDmg','Skill Final Damage %'],
 ];
 
+// Boss-only inputs (not sliders). Blank level = no level penalty.
+const DMG_TARGET_FIELDS = [
+  ['ied',       'Ignore Defense % (stat window)', '0'],
+  ['bossPdr',   'Boss Defense (PDR) %', '0'],
+  ['charLevel', 'Your Level', 'e.g. 250'],
+  ['monLevel',  'Boss Level', 'e.g. 250'],
+  ['critRes',   'Boss Crit Resistance %', '0'],
+  ['maxDmg',    'Max Damage cap (0 = none)', '0'],
+];
+// Defense rating by level 1-300 (datamined, via maplestorym.com). Level modifier = 1 - R(boss) / (R(you) + R(boss)).
+const DMG_LEVEL_RATING = [292,385,478,572,666,760,853,948,1042,1136,1231,1325,1420,1515,1610,1705,1800,1896,1992,2087,2183,2280,2376,2472,2569,2666,2763,2860,2958,3055,3153,3251,3350,3448,3547,3646,3745,3844,3944,4044,4144,4244,4345,4446,4547,4649,4750,4852,4955,5057,5160,5263,5367,5471,5575,5679,5784,5889,5995,6101,6207,6314,6421,6528,6636,6744,6853,6962,7071,7181,7292,7402,7514,7625,7738,7850,7964,8077,8192,8307,8422,8538,8654,8772,8889,9008,9126,9246,9366,9487,9608,9731,9853,9977,10101,10226,10352,10479,10606,10734,10863,10993,11123,11255,11387,11520,11655,11790,11926,12063,12201,12340,12480,12621,12763,12906,13051,13196,13343,13491,13640,13790,13942,14095,14249,14404,14561,14719,14879,15040,15202,15366,15532,15699,15868,16038,16210,16384,16559,16737,16916,17096,17279,17464,17650,17839,18029,18222,18417,18613,18812,19014,19217,19423,19631,19842,20055,20271,20489,20709,20933,21159,21388,21620,21854,22092,22333,22576,22823,23073,23326,23583,23843,24106,24373,24643,24917,25195,25477,25762,26052,26345,26643,26945,27251,27562,27877,28196,28520,28849,29183,29522,29865,30214,30568,30928,31292,31663,32039,32420,32808,33202,33602,34008,34420,34839,35264,35697,36136,36582,37035,37496,37964,38440,38924,39415,39915,40423,40939,41464,41997,42539,43091,43652,44222,44802,45392,45992,46602,47222,47853,48496,49149,49813,50489,51177,51877,52589,53313,54051,54801,55564,56341,57132,57937,58756,59590,60439,61303,62183,65201.69,66085.6563,66970.9571,67856.2579,68741.5586,69626.8594,70512.1602,71397.4609,72282.7617,73168.0625,74053.3632,74938.664,75823.9647,76709.2655,77594.5663,78479.867,79365.1678,80250.4686,81135.7693,82021.0701,82906.3709,83791.6716,84676.9724,85562.2731,86447.5739,87332.8747,88218.1754,89103.4762,89988.777,90874.0777,91759.3785,92644.6792,93529.98,94415.2808,95300.5815,96185.8823,97071.1831,97956.4838,98841.7846,99727.0854,100612.3861,101497.6869,102382.9876,103268.2884,104153.5892,105038.8899,105924.1907,106809.4915,107694.7922,108580.093];
+// Regular foods: one per stat.
+const DMG_FOOD = [
+  ['atkIncrease', 'ATK %',       [['Fruity Yogurt', 50], ['Buckwheat Jelly', 30]]],
+  ['bossAtk',     'Boss ATK %',  [['Fried Shrimp', 50], ['Baby Chick Cookie', 30]]],
+  ['dmgIncrease', 'DMG %',       [['Candy Basket', 30], ['Pumpkin Pieces', 10]]],
+  ['critRate',    'Crit Rate %', [['Carrot Juice', 30], ['Very Special Sundae', 10]]],
+  ['critDmg',     'Crit DMG %',  [['Chestnut', 30], ['Rice Cake Soup', 10]]],
+];
+const DMG_FOOD_STACK = [['boostPotion', 'Boss Rush Boost Potion', 'bossAtk', 50], ['jellyfish', 'Cold Jellyfish Salad', 'bossAtk', 20],
+  ['noodle', 'Noodle Soup With Mushroom', 'critRate', 20], ['pork', 'Stir-Fried Pork', 'dmgIncrease', 20]];
+
 const DMG_SLIDER_DEFS = {
   atk:           { min: 0, max: 500000, step: 100 },
   atkIncrease:   { min: 0, max: 300,    step: 0.1 },
@@ -6242,6 +6303,25 @@ const DMG_EQUIV_DEFS = [
     form.appendChild(d);
     d.querySelector('input').addEventListener('input', () => dmgSyncSliderFromInput(key, true));
   });
+
+  const tf = document.getElementById('dmgTargetForm');
+  DMG_TARGET_FIELDS.forEach(([key, label, ph]) => {
+    const d = document.createElement('div');
+    d.className = 'dmg-field';
+    d.innerHTML = `<div class="dmg-label">${label}</div><input class="dmg-input" id="di_${key}" type="number" step="any" min="0" placeholder="${ph}" />`;
+    tf.appendChild(d);
+    d.querySelector('input').addEventListener('input', () => dmgCalculate());
+  });
+  const ff = document.getElementById('dmgFoodForm');
+  DMG_FOOD.forEach(([stat, label, opts]) => {
+    const d = document.createElement('div');
+    d.className = 'dmg-field';
+    d.innerHTML = `<div class="dmg-label">${label}</div><select class="dmg-input dmg-select" id="df_${stat}"><option value="0">None</option>${opts.map(([n, v]) => `<option value="${v}">${n} (+${v}%)</option>`).join('')}</select>`;
+    ff.appendChild(d);
+    d.querySelector('select').addEventListener('change', () => dmgCalculate());
+  });
+  document.getElementById('dmgFoodStack').innerHTML = DMG_FOOD_STACK.map(([id, n, stat, v]) =>
+    `<label class="dmg-check"><input type="checkbox" id="dfs_${id}" onchange="dmgCalculate()"> ${n} (+${v}% ${DMG_FOOD.find(f => f[0] === stat)[1].replace(' %', '')})</label>`).join('');
 
   // Build live sliders
   const sliderGrid = document.getElementById('dmgSliderGrid');
@@ -6336,23 +6416,39 @@ function dmgGetStats() {
   if (!document.getElementById('di_skillDmg').value)     { s.skillDmg = 200; document.getElementById('di_skillDmg').value = 200; }
   if (!document.getElementById('di_skillHit').value)     { s.skillHit = 1;   document.getElementById('di_skillHit').value = 1; }
   if (!document.getElementById('di_skillFinalDmg').value){ s.skillFinalDmg = 0; }
-  s.critRate = Math.min(100, s.critRate);
+  DMG_TARGET_FIELDS.forEach(([key]) => s[key] = dmgN(key));
+  s.nodeIed = document.getElementById('di_nodeIed').checked;
+  s.smash4 = document.getElementById('di_smash4').checked;
+  s.food = {};
+  DMG_FOOD.forEach(([stat]) => s.food[stat] = Number(document.getElementById('df_' + stat).value) || 0);
+  DMG_FOOD_STACK.forEach(([id, , stat, v]) => { if (document.getElementById('dfs_' + id).checked) s.food[stat] += v; });
   dmgSyncSlidersFromInputs();
   return s;
 }
 
+// Same formula as maplestorym.com: crits average 1.25 + Crit DMG (a random 0-50% roll on top), boss hits take the
+// level modifier and the boss's defense after Ignore Defense; crit resistance and the damage cap apply to bosses / crits.
+const dmgRating = lv => DMG_LEVEL_RATING[Math.min(300, Math.max(1, Math.round(lv))) - 1];
+function dmgIedTotal(s) { return 1 - (1 - Math.min(Math.max(s.ied || 0, 0), 100) / 100) * (s.nodeIed ? 0.85 : 1) * (s.smash4 ? 0.75 : 1); }
+function dmgBossMult(s) {
+  const level = s.charLevel > 0 && s.monLevel > 0 ? 1 - dmgRating(s.monLevel) / (dmgRating(s.charLevel) + dmgRating(s.monLevel)) : 1;
+  const def = 1 - Math.min(Math.max(s.bossPdr || 0, 0), 100) / 100 * (1 - dmgIedTotal(s));
+  return { level, def };
+}
 function dmgCompute(s) {
-  const base     = s.atk * (s.skillDmg/100) * (1 + s.dmgIncrease/100) * (1 + s.finalDmg/100 + s.skillFinalDmg/100) * (1 + s.atkIncrease/100);
-  const nonCrit  = base * s.skillHit;
-  const crit     = base * (1.2 + s.critDmg/100) * s.skillHit;
-  const avg      = (1 - s.critRate/100) * nonCrit + (s.critRate/100) * crit;
-
-  const bossBase    = s.atk * (s.skillDmg/100) * (1 + s.dmgIncrease/100) * (1 + s.finalDmg/100 + s.skillFinalDmg/100) * (1 + s.atkIncrease/100 + (s.skillDmg/100) * (s.bossAtk/100));
-  const bossNonCrit = bossBase * s.skillHit;
-  const bossCrit    = bossBase * (1.2 + s.critDmg/100) * s.skillHit;
-  const bossAvg     = (1 - s.critRate/100) * bossNonCrit + (s.critRate/100) * bossCrit;
-
-  return { avg, nonCrit, crit, bossAvg, bossNonCrit, bossCrit, hits: Math.max(s.skillHit, 1) };
+  const f = s.food || {}, v = k => (s[k] || 0) + (f[k] || 0);
+  const hits = Math.max(s.skillHit, 1), cap = s.maxDmg > 0 ? s.maxDmg : Infinity;
+  const core = s.atk * (s.skillDmg/100) * (1 + v('dmgIncrease')/100) * (1 + s.finalDmg/100 + s.skillFinalDmg/100);
+  const line = (base, critRate) => {
+    const cr = Math.min(Math.max(critRate, 0), 100) / 100, cd = v('critDmg') / 100;
+    const crit = Math.min(base * (1.25 + cd), cap);
+    return { nonCrit: base, crit, critMin: Math.min(base * (1 + cd), cap), critMax: Math.min(base * (1.5 + cd), cap), avg: base * (1 - cr) + crit * cr };
+  };
+  const m = line(core * (1 + v('atkIncrease')/100), v('critRate'));
+  const bm = dmgBossMult(s);
+  const b = line(core * (1 + v('atkIncrease')/100 + (s.skillDmg/100) * (v('bossAtk')/100)) * bm.level * bm.def, v('critRate') - (s.critRes || 0));
+  return { avg: m.avg * hits, nonCrit: m.nonCrit * hits, crit: m.crit * hits, critMin: m.critMin, critMax: m.critMax,
+    bossAvg: b.avg * hits, bossNonCrit: b.nonCrit * hits, bossCrit: b.crit * hits, bossCritMin: b.critMin, bossCritMax: b.critMax, hits, bm };
 }
 
 function dmgCalculate() {
@@ -6365,9 +6461,44 @@ function dmgCalculate() {
   document.getElementById('dmgBossAvg').textContent     = fmt(d.bossAvg);
   document.getElementById('dmgBossNonCrit').textContent = fmt(d.bossNonCrit / d.hits);
   document.getElementById('dmgBossCrit').textContent    = fmt(d.bossCrit / d.hits);
+  const fmtR = (a, b) => `${fmt(a)} – ${fmt(b)}`;
+  document.getElementById('dmgIedNote').innerHTML = `Total Ignore Defense: <b>${(dmgIedTotal(stats) * 100).toFixed(2)}%</b> · level modifier ×${d.bm.level.toFixed(3)} · defense ×${d.bm.def.toFixed(3)}<br>Crit roll per line: ${fmtR(d.critMin, d.critMax)} (boss ${fmtR(d.bossCritMin, d.bossCritMax)}). Only boss damage uses these; leave a level blank to skip the level penalty.`;
   dmgRenderEquivalency(stats, d.bossAvg);
+  dmgRenderEfficiency(stats);
   return { stats, d };
 }
+
+// Stat efficiency: re-run the formula with one stat raised by its step. Steps are kept while the page is open.
+const DMG_EFF_ROWS = [['atk', 'PHY / MAG ATK', 100, ''], ['atkIncrease', 'ATK Increase %', 1, '%'], ['dmgIncrease', 'Damage Increase %', 1, '%'],
+  ['bossAtk', 'Boss ATK %', 1, '%'], ['critRate', 'Crit Rate %', 1, '%'], ['critDmg', 'Crit Damage %', 1, '%'], ['finalDmg', 'Final Damage %', 1, '%'],
+  ['ied', 'Ignore Defense %', 1, '%']];
+const dmgEffSteps = Object.fromEntries(DMG_EFF_ROWS.map(([k, , st]) => [k, st]));
+function dmgRenderEfficiency(stats) {
+  const out = document.getElementById('dmgEff');
+  const base = { ...stats, food: {} }, d0 = dmgCompute(base);
+  if (!d0.avg) { out.textContent = 'Enter ATK and stats to see what each stat is worth.'; return; }
+  const rows = DMG_EFF_ROWS.map(([k, label, , unit]) => {
+    const step = dmgEffSteps[k], up = { ...base, [k]: (base[k] || 0) + step };
+    if (k === 'ied') up.ied = Math.min(100, up.ied);
+    const d = dmgCompute(up);
+    const mob = k === 'bossAtk' || k === 'ied' ? null : (d.avg / d0.avg - 1) * 100;
+    const boss = d0.bossAvg ? (d.bossAvg / d0.bossAvg - 1) * 100 : 0;
+    return { k, label, unit, step, mob, boss };
+  });
+  const maxMob = Math.max(...rows.map(r => r.mob || 0)), maxBoss = Math.max(...rows.map(r => r.boss));
+  const top = Math.max(maxMob, maxBoss, 1e-9);
+  const cell = (v, best, color) => v === null ? '<td class="eff-na">—</td>'
+    : `<td><div class="eff-bar"><i style="width:${Math.max(0, v) / top * 100}%;background:${color}"></i><span>${v >= 0 ? '+' : ''}${v.toFixed(2)}%${v === best && v > 0 ? ' ★' : ''}</span></div></td>`;
+  out.innerHTML = `<div class="eff-wrap"><table class="eff-table"><thead><tr><th>Stat</th><th>Step</th><th>Normal monsters</th><th>Boss</th></tr></thead><tbody>` +
+    rows.map(r => `<tr><td>${r.label}</td><td><input class="dmg-input eff-step" type="number" step="any" data-eff="${r.k}" value="${r.step}"></td>${cell(r.mob, maxMob, '#38bdf8')}${cell(r.boss, maxBoss, '#f97316')}</tr>`).join('') +
+    `</tbody></table></div><div class="dmg-ocr-status">★ = best gain at these steps. Brackets multiply, so the stat you have least of usually gains most. Ignore Defense only shows with a Boss Defense set.</div>`;
+}
+document.addEventListener('change', e => {
+  const k = e.target.dataset && e.target.dataset.eff;
+  if (!k) return;
+  dmgEffSteps[k] = Number(e.target.value) || 0;
+  dmgCalculate();
+});
 
 function dmgFmtEquiv(value, unit) {
   if (value == null || !Number.isFinite(value)) return 'N/A';
@@ -6440,6 +6571,9 @@ function dmgReset() {
     }
     if (valueInput) valueInput.value = '';
   });
+  DMG_TARGET_FIELDS.forEach(([key]) => document.getElementById('di_' + key).value = '');
+  ['di_nodeIed', 'di_smash4', ...DMG_FOOD_STACK.map(f => 'dfs_' + f[0])].forEach(id => document.getElementById(id).checked = false);
+  DMG_FOOD.forEach(([stat]) => document.getElementById('df_' + stat).value = '0');
   DMG_RESULTS.forEach(([key]) => document.getElementById(key).textContent = '—');
   const eq = document.getElementById('dmgEquivOut');
   if (eq) eq.textContent = 'Enter stats to see what matches +1 Final Damage %.';
