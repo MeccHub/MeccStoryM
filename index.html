@@ -295,6 +295,14 @@ body {
 .dmg-gain { display: block; font-size: 11px; font-weight: 700; color: #22c55e; }
 .dmg-break { margin-top: 10px; font-size: 13px; }
 .dmg-break summary { cursor: pointer; font-weight: 800; color: var(--text); }
+.dmg-form > .food-grid { grid-column: 1 / -1; }
+.food-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; margin: 6px 0; }
+.food-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border-radius: 10px; cursor: pointer; text-align: left;
+  border: 2px solid rgba(148,163,184,.25); background: rgba(148,163,184,.08); color: var(--text); font: inherit; }
+.food-tile b { font-size: 13px; font-weight: 800; }
+.food-tile span { font-size: 12px; font-weight: 700; color: var(--text-dim); }
+.food-tile.on { border-color: #22c55e; background: rgba(34,197,94,.16); }
+.food-tile.on span { color: #22c55e; }
 .dmg-check { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; font-weight: 700; color: var(--text); }
 .dmg-select {
   appearance: none; -webkit-appearance: none; cursor: pointer;
@@ -5132,11 +5140,11 @@ Boss ATK: 0.25 / 4.5 ≈ +5.56%</pre>
         </div>
         <div class="dmg-panel" style="margin-bottom:0;">
           <div class="dmg-panel-title"><div class="dmg-dot dot-green-s"></div> Food Buffs</div>
-          <div class="dmg-label">Regular (one per stat)</div>
+          <div class="dmg-ocr-status" style="margin-top:0;">Regular food buffs replace each other per stat: picking a second food of the same stat replaces the first. Different stats combine. Tap again to remove.</div>
           <div class="dmg-form" id="dmgFoodForm"></div>
-          <div class="dmg-label" style="margin-top:8px;">Stack with everything</div>
+          <div class="dmg-ocr-status">These stack with the regular buff and with each other.</div>
           <div id="dmgFoodStack"></div>
-          <div class="dmg-ocr-status">Regular foods replace each other per stat (one per row). Enter your stats without food; the buffs are added on top.</div>
+          <div class="dmg-ocr-status">Enter your stats without food; the buffs are added on top.</div>
         </div>
       </div>
 
@@ -6427,16 +6435,37 @@ function dmgBuildFood() {
   const pick = {};
   DMG_FOOD.forEach(([stat]) => { const el = document.getElementById('df_' + stat); if (el) pick[stat] = el.selectedIndex; });
   const ci = dmgMag ? 1 : 0;
-  document.getElementById('dmgFoodForm').innerHTML = DMG_FOOD.map(([stat, labels, opts]) => {
+  // Tiles like maplestorym.com; the hidden selects/checkboxes hold the state (read by dmgGetStats and saved).
+  let tiles = '', hidden = '';
+  DMG_FOOD.forEach(([stat, labels, opts]) => {
     const o = opts[ci] || opts[0], label = labels[ci] || labels[0];
-    return `<div class="dmg-field"><div class="dmg-label">${label}</div><select class="dmg-input dmg-select" id="df_${stat}" onchange="dmgCalculate()"><option value="0">None</option>${o.map(([n, v]) => `<option value="${v}">${n} (+${v}% ${label})</option>`).join('')}</select></div>`;
-  }).join('');
+    hidden += `<select id="df_${stat}" hidden><option value="0">None</option>${o.map(([n, v]) => `<option value="${v}">${n}</option>`).join('')}</select>`;
+    tiles += o.map(([n, v], i) => `<button type="button" class="food-tile" data-food="${stat}" data-i="${i + 1}" onclick="dmgFoodPick('${stat}', ${i + 1})"><b>${n}</b><span>+${v}% ${label}</span></button>`).join('');
+  });
+  document.getElementById('dmgFoodForm').innerHTML = `<div class="food-grid">${tiles}</div>${hidden}`;
   DMG_FOOD.forEach(([stat]) => { if (pick[stat] > 0) document.getElementById('df_' + stat).selectedIndex = pick[stat]; });
   const lab = { bossAtk: 'Boss Att', critRate: 'Crit Rate', dmgIncrease: dmgMag ? 'Mag Dmg' : 'Phys Dmg' };
   const was = {};
   DMG_FOOD_STACK.forEach(([id]) => { const el = document.getElementById('dfs_' + id); if (el) was[id] = el.checked; });
-  document.getElementById('dmgFoodStack').innerHTML = DMG_FOOD_STACK.filter(f => !f[4] || f[4] === (dmgMag ? 2 : 1)).map(([id, n, stat, v]) =>
-    `<label class="dmg-check"><input type="checkbox" id="dfs_${id}" onchange="dmgCalculate()"${was[id] ? ' checked' : ''}> ${n} (+${v}% ${lab[stat]})</label>`).join('');
+  const stack = DMG_FOOD_STACK.filter(f => !f[4] || f[4] === (dmgMag ? 2 : 1));
+  document.getElementById('dmgFoodStack').innerHTML = `<div class="food-grid">${stack.map(([id, n, stat, v]) =>
+    `<button type="button" class="food-tile" data-stack="${id}" onclick="dmgFoodStack('${id}')"><b>${n}</b><span>+${v}% ${lab[stat]}</span></button>`).join('')}</div>` +
+    stack.map(([id]) => `<input type="checkbox" id="dfs_${id}" hidden${was[id] ? ' checked' : ''}>`).join('');
+  dmgFoodSync();
+}
+function dmgFoodPick(stat, i) {
+  const sel = document.getElementById('df_' + stat);
+  sel.selectedIndex = sel.selectedIndex === i ? 0 : i;
+  dmgCalculate();
+}
+function dmgFoodStack(id) {
+  const cb = document.getElementById('dfs_' + id);
+  cb.checked = !cb.checked;
+  dmgCalculate();
+}
+function dmgFoodSync() {
+  document.querySelectorAll('.food-tile[data-food]').forEach(t => t.classList.toggle('on', document.getElementById('df_' + t.dataset.food).selectedIndex === +t.dataset.i));
+  document.querySelectorAll('.food-tile[data-stack]').forEach(t => t.classList.toggle('on', document.getElementById('dfs_' + t.dataset.stack).checked));
 }
 function dmgToggleClass() {
   dmgMag = !dmgMag;
@@ -6509,6 +6538,7 @@ function dmgCalculate() {
     .forEach(([id, a, b]) => { document.getElementById(id).innerHTML = fmt(a) + (d.avg ? gain(a, b) : ''); });
   document.getElementById('dmgRanges').innerHTML = d.avg ? `Monsters per line: ${fmtR(d.nonCrit / d.hits, d.critMax)} (crit roll ${fmtR(d.critMin, d.critMax)}) · Boss per line: ${fmtR(d.bossNonCrit / d.hits, d.bossCritMax)} (crit roll ${fmtR(d.bossCritMin, d.bossCritMax)})<br>Brackets show the gain with every Stat Efficiency step applied at once.` : '';
   document.getElementById('dmgBreak').innerHTML = `<table class="eff-table"><thead><tr><th></th><th>Normal</th><th>Crit</th></tr></thead><tbody>${d.stages.map(([n, x]) => `<tr><td>${n}</td><td>${fmt(x.nonCrit)}</td><td>${fmt(x.crit)}</td></tr>`).join('')}</tbody></table>`;
+  dmgFoodSync();
   dmgSave();
   document.getElementById('dmgIedNote').innerHTML = `Total Ignore Defense: <b>${(dmgIedTotal(stats) * 100).toFixed(2)}%</b> · level modifier ×${d.bm.level.toFixed(3)} · defense ×${d.bm.def.toFixed(3)}<br>Crit roll per line: ${fmtR(d.critMin, d.critMax)} (boss ${fmtR(d.bossCritMin, d.bossCritMax)}). Only boss damage uses these; leave a level blank to skip the level penalty.`;
   dmgRenderEquivalency(stats, d.bossAvg);
@@ -6528,6 +6558,7 @@ function dmgRestore() {
   if (d.mag) { dmgMag = true; document.getElementById('dmgClassBtn').textContent = 'Magical class'; dmgBuildFood(); }
   Object.assign(dmgEffSteps, d.steps || {});
   Object.entries(d.v || {}).forEach(([id, val]) => { const el = document.getElementById(id); if (!el) return; if (el.type === 'checkbox') el.checked = !!val; else el.value = val; });
+  dmgFoodSync();
   if (document.getElementById('di_atk').value) dmgCalculate();
 }
 
@@ -6642,6 +6673,7 @@ function dmgReset() {
   DMG_HYPER.forEach(([k]) => document.getElementById('dh_' + k).value = '');
   document.getElementById('dmgRanges').textContent = ''; document.getElementById('dmgBreak').textContent = '';
   try { localStorage.removeItem('msm_dmg'); } catch (e) {}
+  dmgFoodSync();
   DMG_RESULTS.forEach(([key]) => document.getElementById(key).textContent = '—');
   const eq = document.getElementById('dmgEquivOut');
   if (eq) eq.textContent = 'Enter stats to see what matches +1 Final Damage %.';
