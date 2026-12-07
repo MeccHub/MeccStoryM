@@ -35,6 +35,8 @@
   .ct-boss input { position: absolute; opacity: 0; pointer-events: none; }
   .ct-boss:has(input:checked) { border-color: #22c55e; background: rgba(34,197,94,.18); color: #22c55e; }
   .ct-boss:has(input:checked)::before { content: "✓ "; white-space: pre; }
+  .ct-boss.off { opacity: .35; text-decoration: line-through; }
+  .ct-del.on { border-color: #22c55e; color: #22c55e; }
   .ct-char.done { border-color: rgba(34,197,94,.5); }
 </style>
 </head>
@@ -90,13 +92,28 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } c
 save();
 
 const esc = t => t.replace(/[&<>"']/g, ch => "&#" + ch.charCodeAt(0) + ";");
+let editing = -1; // character whose boss list is being edited
 function render() {
-  document.getElementById("ctList").innerHTML = state.chars.length ? state.chars.map((c, i) => `
-    <div class="ct-char${c.done.length === BOSSES.length ? " done" : ""}">
-      <div class="ct-char-head"><b>${esc(c.name)}</b><span class="ct-count">${c.done.length}/${BOSSES.length}</span>
-        <button class="ct-del" onclick="del(${i})">Remove</button></div>
-      <div class="ct-grid">${BOSSES.map(b => `<label class="ct-boss"><input type="checkbox" onchange="toggle(${i}, '${b}')"${c.done.includes(b) ? " checked" : ""}>${b}</label>`).join("")}</div>
-    </div>`).join("") : '<p class="msm-muted">No characters yet.</p>';
+  document.getElementById("ctList").innerHTML = state.chars.length ? state.chars.map((c, i) => {
+    const hidden = c.hidden || [], shown = BOSSES.filter(b => !hidden.includes(b)), done = shown.filter(b => c.done.includes(b)).length;
+    const grid = editing === i
+      ? BOSSES.map(b => `<button type="button" class="ct-boss${hidden.includes(b) ? " off" : ""}" onclick="hide(${i}, '${b}')">${b}</button>`).join("")
+      : shown.map(b => `<label class="ct-boss"><input type="checkbox" onchange="toggle(${i}, '${b}')"${c.done.includes(b) ? " checked" : ""}>${b}</label>`).join("");
+    return `
+    <div class="ct-char${shown.length && done === shown.length ? " done" : ""}">
+      <div class="ct-char-head"><b>${esc(c.name)}</b><span class="ct-count">${done}/${shown.length}</span>
+        <button class="ct-del${editing === i ? " on" : ""}" onclick="edit(${i})">${editing === i ? "Done" : "⚙︎ Bosses"}</button>
+        ${editing === i ? `<button class="ct-del" onclick="del(${i})">Remove</button>` : ""}</div>
+      ${editing === i ? '<p class="ct-count" style="margin:0 0 6px">Tap a boss to hide or show it for this character.</p>' : ""}
+      <div class="ct-grid">${grid}</div>
+    </div>`;
+  }).join("") : '<p class="msm-muted">No characters yet.</p>';
+}
+function edit(i) { editing = editing === i ? -1 : i; render(); }
+function hide(i, b) {
+  const h = state.chars[i].hidden ||= [], k = h.indexOf(b);
+  k < 0 ? h.push(b) : h.splice(k, 1);
+  save(); render();
 }
 function toggle(i, b) {
   const d = state.chars[i].done, k = d.indexOf(b);
@@ -105,7 +122,7 @@ function toggle(i, b) {
 }
 function del(i) {
   if (!confirm(`Remove ${state.chars[i].name}?`)) return;
-  state.chars.splice(i, 1); save(); render();
+  state.chars.splice(i, 1); editing = -1; save(); render();
 }
 document.getElementById("ctAdd").addEventListener("submit", e => {
   e.preventDefault();
