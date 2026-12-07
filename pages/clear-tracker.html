@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Clear Tracker - MeccStoryM</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Clears">
+<meta name="theme-color" content="#0f172a">
+<link rel="apple-touch-icon" href="../assets/meccstorym-mascot.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/site.css">
+<style>
+  body { padding-bottom: env(safe-area-inset-bottom); }
+  /* Opened from the home screen: no site nav, room for the notch. */
+  @media (display-mode: standalone) { #site-nav { display: none; } .msm-page { padding-top: max(16px, env(safe-area-inset-top)); } }
+  .ct-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .ct-reset { font-size: 13px; font-weight: 700; color: var(--text-dim); }
+  .ct-add { display: flex; gap: 8px; margin: 12px 0; }
+  .ct-add input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 10px; border: 2px solid rgba(148,163,184,.3); background: rgba(148,163,184,.08); color: var(--text); }
+  .ct-btn { font: inherit; font-weight: 800; font-size: 15px; padding: 10px 14px; border-radius: 10px; border: 0; background: #22c55e; color: #052e16; cursor: pointer; }
+  .ct-char { border: 2px solid rgba(148,163,184,.2); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; }
+  .ct-char-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .ct-char-head b { flex: 1; font-size: 17px; color: var(--text); overflow-wrap: anywhere; }
+  .ct-count { font-size: 13px; font-weight: 800; color: var(--text-dim); }
+  .ct-del { font: inherit; font-size: 13px; font-weight: 700; padding: 4px 8px; border-radius: 8px; border: 1px solid rgba(148,163,184,.3); background: none; color: var(--text-dim); cursor: pointer; }
+  .ct-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 6px; }
+  .ct-boss { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 6px; border-radius: 10px; text-align: center;
+    font-size: 14px; font-weight: 800; border: 2px solid rgba(148,163,184,.25); background: rgba(148,163,184,.08); color: var(--text); cursor: pointer;
+    -webkit-tap-highlight-color: transparent; user-select: none; }
+  .ct-boss input { position: absolute; opacity: 0; pointer-events: none; }
+  .ct-boss:has(input:checked) { border-color: #22c55e; background: rgba(34,197,94,.18); color: #22c55e; }
+  .ct-boss:has(input:checked)::before { content: "✓ "; white-space: pre; }
+  .ct-char.done { border-color: rgba(34,197,94,.5); }
+</style>
+</head>
+<body data-nav-active="clears">
+<script>document.body.dataset.theme = (function(){ try { return localStorage.getItem('msm_theme'); } catch (e) {} })() === 'light' ? 'light' : 'dark';</script>
+<div id="site-nav"></div>
+
+<main class="msm-page">
+  <section class="msm-panel">
+    <div class="ct-head">
+      <h1 class="msm-section-title">Weekly Clears</h1>
+      <span class="ct-reset" id="ctReset"></span>
+    </div>
+    <p class="msm-muted">Add your characters and tap a boss when it's cleared. Everything resets Thursday 2:00 AM (Toronto time). Saved on this device only. On iPhone: Share → Add to Home Screen.</p>
+    <form class="ct-add" id="ctAdd">
+      <input id="ctName" placeholder="Character name" maxlength="24" autocomplete="off" enterkeyhint="done">
+      <button class="ct-btn">Add</button>
+    </form>
+    <div id="ctList"></div>
+  </section>
+</main>
+
+<script src="../assets/js/site-nav.js"></script>
+<script>
+const BOSSES = ["Lotus", "Damien", "Lucid", "Will", "Gloom", "Verus Hilla", "Darknell", "Black Mage", "Seren"];
+const KEY = "msm_clears";
+
+// Toronto wall-clock time as a UTC-based Date, so getUTC* reads Toronto values.
+function torontoNow() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/Toronto", hourCycle: "h23",
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })
+    .formatToParts(new Date()).map(x => [x.type, x.value]));
+  return new Date(Date.UTC(+p.year, p.month - 1, +p.day, +p.hour, +p.minute, +p.second));
+}
+// Most recent Thursday 02:00 Toronto time.
+function lastReset(now) {
+  const r = new Date(now);
+  r.setUTCHours(2, 0, 0, 0);
+  r.setUTCDate(r.getUTCDate() - ((r.getUTCDay() - 4 + 7) % 7));
+  if (r > now) r.setUTCDate(r.getUTCDate() - 7);
+  return r;
+}
+
+function load() {
+  let s; try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  s = s && Array.isArray(s.chars) ? s : { chars: [] };
+  const week = lastReset(torontoNow()).toISOString();
+  if (s.week !== week) { s.chars.forEach(c => c.done = []); s.week = week; }
+  return s;
+}
+let state = load();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+save();
+
+const esc = t => t.replace(/[&<>"']/g, ch => "&#" + ch.charCodeAt(0) + ";");
+function render() {
+  document.getElementById("ctList").innerHTML = state.chars.length ? state.chars.map((c, i) => `
+    <div class="ct-char${c.done.length === BOSSES.length ? " done" : ""}">
+      <div class="ct-char-head"><b>${esc(c.name)}</b><span class="ct-count">${c.done.length}/${BOSSES.length}</span>
+        <button class="ct-del" onclick="del(${i})">Remove</button></div>
+      <div class="ct-grid">${BOSSES.map(b => `<label class="ct-boss"><input type="checkbox" onchange="toggle(${i}, '${b}')"${c.done.includes(b) ? " checked" : ""}>${b}</label>`).join("")}</div>
+    </div>`).join("") : '<p class="msm-muted">No characters yet.</p>';
+}
+function toggle(i, b) {
+  const d = state.chars[i].done, k = d.indexOf(b);
+  k < 0 ? d.push(b) : d.splice(k, 1);
+  save(); render();
+}
+function del(i) {
+  if (!confirm(`Remove ${state.chars[i].name}?`)) return;
+  state.chars.splice(i, 1); save(); render();
+}
+document.getElementById("ctAdd").addEventListener("submit", e => {
+  e.preventDefault();
+  const inp = document.getElementById("ctName"), name = inp.value.trim();
+  if (!name) return;
+  state.chars.push({ name, done: [] }); inp.value = ""; save(); render();
+});
+
+function tick() {
+  const now = torontoNow(), next = lastReset(now);
+  next.setUTCDate(next.getUTCDate() + 7);
+  if (lastReset(now).toISOString() !== state.week) { state = load(); save(); render(); }
+  // shortcut: countdown uses Toronto wall clock, so it is off by 1h across a DST change; the reset itself is exact.
+  const m = Math.floor((next - now) / 60000), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
+  document.getElementById("ctReset").textContent = `Resets in ${d ? d + "d " : ""}${h}h ${m % 60}m`;
+}
+render(); tick(); setInterval(tick, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+</script>
+</body>
+</html>
