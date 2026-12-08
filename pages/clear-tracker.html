@@ -15,27 +15,47 @@
 <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/css/site.css">
 <style>
-  body { padding-bottom: env(safe-area-inset-bottom); }
+  body { padding-bottom: env(safe-area-inset-bottom); --ok: #22c55e; --ok-bg: rgba(34,197,94,.16); }
+  body[data-theme="light"] { --ok: #15803d; --ok-bg: rgba(22,163,74,.12); }
   /* Opened from the home screen: no site nav, room for the notch. */
-  @media (display-mode: standalone) { #site-nav { display: none; } .msm-page { padding-top: max(16px, env(safe-area-inset-top)); } }
-  .ct-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-  .ct-reset { font-size: 13px; font-weight: 700; color: var(--text-dim); }
-  .ct-add { display: flex; gap: 8px; margin: 12px 0; }
-  .ct-add input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 10px; border: 2px solid rgba(148,163,184,.3); background: rgba(148,163,184,.08); color: var(--text); }
-  .ct-btn { font: inherit; font-weight: 800; font-size: 15px; padding: 10px 14px; border-radius: 10px; border: 0; background: #22c55e; color: #052e16; cursor: pointer; }
-  .ct-char { border: 2px solid rgba(148,163,184,.2); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; }
-  .ct-char-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-  .ct-char-head b { flex: 1; font-size: 17px; color: var(--text); overflow-wrap: anywhere; }
-  .ct-count { font-size: 13px; font-weight: 800; color: var(--text-dim); }
-  .ct-del { font: inherit; font-size: 13px; font-weight: 700; padding: 4px 8px; border-radius: 8px; border: 1px solid rgba(148,163,184,.3); background: none; color: var(--text-dim); cursor: pointer; }
+  @media (display-mode: standalone) { #site-nav, .ct-tip { display: none; } .msm-page { padding-top: max(16px, env(safe-area-inset-top)); } }
+  .ct-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ct-head h1 { margin: 0; }
+  .ct-chip { font-size: 13px; font-weight: 800; padding: 4px 10px; border-radius: 999px; background: rgba(148,163,184,.14); color: var(--text-dim); }
+  .ct-intro { margin: 8px 0 0; }
+  .ct-total { margin: 12px 0 4px; font-size: 14px; font-weight: 800; color: var(--text); display: flex; justify-content: space-between; }
+  .ct-bar { height: 8px; border-radius: 99px; background: rgba(148,163,184,.18); overflow: hidden; }
+  .ct-bar i { display: block; height: 100%; background: var(--ok); transition: width .2s; }
+  .ct-add { display: flex; gap: 8px; margin: 14px 0; }
+  .ct-input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 10px; border: 2px solid rgba(148,163,184,.3); background: rgba(148,163,184,.08); color: var(--text); }
+  .ct-btn { font: inherit; font-weight: 800; font-size: 15px; min-height: 44px; padding: 8px 16px; border-radius: 10px; border: 0; background: #22c55e; color: #052e16; cursor: pointer; }
+  .ct-char { border: 2px solid rgba(148,163,184,.2); border-radius: 14px; padding: 4px 12px; margin-bottom: 10px; }
+  .ct-char.done { border-color: var(--ok); }
+  .ct-char-head { display: flex; align-items: center; gap: 6px; }
+  .ct-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+  .ct-toggle b { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ct-toggle .ct-chev { color: var(--text-dim); transition: transform .15s; }
+  .ct-char.open .ct-chev { transform: rotate(90deg); }
+  .ct-count { margin-left: auto; font-size: 13px; font-weight: 800; color: var(--text-dim); white-space: nowrap; }
+  .ct-char.done .ct-count { color: var(--ok); }
+  .ct-gear { font-size: 18px; min-width: 44px; min-height: 44px; border-radius: 10px; border: 0; background: none; color: var(--text-dim); cursor: pointer; }
+  .ct-body { padding-bottom: 10px; }
   .ct-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 6px; }
-  .ct-boss { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 6px; border-radius: 10px; text-align: center;
-    font-size: 14px; font-weight: 800; border: 2px solid rgba(148,163,184,.25); background: rgba(148,163,184,.08); color: var(--text); cursor: pointer;
+  .ct-boss { position: relative; display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 6px; border-radius: 10px; text-align: center;
+    font: inherit; font-size: 14px; font-weight: 800; border: 2px solid rgba(148,163,184,.25); background: rgba(148,163,184,.08); color: var(--text); cursor: pointer;
     -webkit-tap-highlight-color: transparent; user-select: none; }
   .ct-boss input { position: absolute; opacity: 0; pointer-events: none; }
-  .ct-boss:has(input:checked) { border-color: #22c55e; background: rgba(34,197,94,.18); color: #22c55e; }
+  .ct-boss:has(input:checked) { border-color: var(--ok); background: var(--ok-bg); color: var(--ok); }
   .ct-boss:has(input:checked)::before { content: "✓ "; white-space: pre; }
-  .ct-char.done { border-color: rgba(34,197,94,.5); }
+  .ct-boss:active { transform: scale(.97); }
+  .ct-boss.off { opacity: .4; text-decoration: line-through; border-style: dashed; }
+  .ct-boss:has(input:focus-visible), .ct-btn:focus-visible, .ct-gear:focus-visible, .ct-toggle:focus-visible, .ct-boss:focus-visible, .ct-link:focus-visible { outline: 3px solid #38bdf8; outline-offset: 2px; }
+  .ct-help { font-size: 13px; font-weight: 700; color: var(--text-dim); margin: 4px 0 8px; }
+  .ct-row { display: flex; gap: 8px; margin-bottom: 10px; }
+  .ct-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; gap: 8px; }
+  .ct-link { font: inherit; font-size: 14px; font-weight: 800; min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 0; background: none; color: var(--text-dim); cursor: pointer; }
+  .ct-link.danger { color: #ef4444; }
+  .ct-empty { text-align: center; padding: 24px 8px; color: var(--text-dim); font-weight: 700; }
 </style>
 </head>
 <body data-nav-active="clears">
@@ -46,11 +66,13 @@
   <section class="msm-panel">
     <div class="ct-head">
       <h1 class="msm-section-title">Weekly Clears</h1>
-      <span class="ct-reset" id="ctReset"></span>
+      <span class="ct-chip" id="ctReset"></span>
     </div>
-    <p class="msm-muted">Add your characters and tap a boss when it's cleared. Everything resets Thursday 2:00 AM (Toronto time). Saved on this device only. On iPhone: Share → Add to Home Screen.</p>
+    <p class="msm-muted ct-intro">Tap a boss when you clear it. Clears reset every Thursday at 2:00 AM (Toronto). Saved on this device.</p>
+    <p class="msm-muted ct-tip">📱 iPhone: tap Share → Add to Home Screen to use it like an app.</p>
+    <div id="ctTotal"></div>
     <form class="ct-add" id="ctAdd">
-      <input id="ctName" placeholder="Character name" maxlength="24" autocomplete="off" enterkeyhint="done">
+      <input class="ct-input" id="ctName" placeholder="Add a character" aria-label="Character name" maxlength="24" autocomplete="off" autocapitalize="words" enterkeyhint="done">
       <button class="ct-btn">Add</button>
     </form>
     <div id="ctList"></div>
@@ -90,27 +112,55 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } c
 save();
 
 const esc = t => t.replace(/[&<>"']/g, ch => "&#" + ch.charCodeAt(0) + ";");
+let editing = -1; // character whose settings are open
+const shownOf = c => BOSSES.filter(b => !(c.hidden || []).includes(b));
 function render() {
-  document.getElementById("ctList").innerHTML = state.chars.length ? state.chars.map((c, i) => `
-    <div class="ct-char${c.done.length === BOSSES.length ? " done" : ""}">
-      <div class="ct-char-head"><b>${esc(c.name)}</b><span class="ct-count">${c.done.length}/${BOSSES.length}</span>
-        <button class="ct-del" onclick="del(${i})">Remove</button></div>
-      <div class="ct-grid">${BOSSES.map(b => `<label class="ct-boss"><input type="checkbox" onchange="toggle(${i}, '${b}')"${c.done.includes(b) ? " checked" : ""}>${b}</label>`).join("")}</div>
-    </div>`).join("") : '<p class="msm-muted">No characters yet.</p>';
+  let all = 0, cleared = 0;
+  const cards = state.chars.map((c, i) => {
+    const shown = shownOf(c), done = shown.filter(b => c.done.includes(b)).length, ed = editing === i;
+    all += shown.length; cleared += done;
+    const finished = shown.length && done === shown.length, open = ed || c.open !== false;
+    const body = ed ? `
+      <div class="ct-row"><input class="ct-input" value="${esc(c.name)}" maxlength="24" aria-label="Character name" onchange="rename(${i}, this.value)"></div>
+      <p class="ct-help">Tap a boss to hide it for this character. Tap again to bring it back.</p>
+      <div class="ct-grid">${BOSSES.map(b => `<button type="button" class="ct-boss${(c.hidden || []).includes(b) ? " off" : ""}" aria-pressed="${!(c.hidden || []).includes(b)}" onclick="hide(${i}, '${b}')">${b}</button>`).join("")}</div>
+      <div class="ct-actions"><button class="ct-link danger" onclick="del(${i})">Delete character</button><button class="ct-btn" onclick="edit(${i})">Done</button></div>`
+      : `<div class="ct-grid">${shown.map(b => `<label class="ct-boss"><input type="checkbox" onchange="toggle(${i}, '${b}')"${c.done.includes(b) ? " checked" : ""}>${b}</label>`).join("")}</div>
+      ${shown.length ? "" : '<p class="ct-help">All bosses hidden. Tap ⚙︎ to choose bosses.</p>'}`;
+    return `<div class="ct-char${finished ? " done" : ""}${open ? " open" : ""}">
+      <div class="ct-char-head">
+        <button class="ct-toggle" aria-expanded="${open}" onclick="fold(${i})"><span class="ct-chev">▸</span><b>${esc(c.name)}</b>
+          <span class="ct-count">${finished ? "✓ All clear" : `${done}/${shown.length}`}</span></button>
+        <button class="ct-gear" aria-label="Settings for ${esc(c.name)}" onclick="edit(${i})">⚙︎</button>
+      </div>
+      ${open ? `<div class="ct-body">${body}</div>` : ""}
+    </div>`;
+  });
+  document.getElementById("ctList").innerHTML = cards.length ? cards.join("") : '<div class="ct-empty">No characters yet.<br>Add your main and alts above.</div>';
+  document.getElementById("ctTotal").innerHTML = all ? `<div class="ct-total"><span>This week</span><span>${cleared}/${all} clears</span></div>
+    <div class="ct-bar"><i style="width:${cleared / all * 100}%"></i></div>` : "";
 }
 function toggle(i, b) {
   const d = state.chars[i].done, k = d.indexOf(b);
   k < 0 ? d.push(b) : d.splice(k, 1);
   save(); render();
 }
+function fold(i) { const c = state.chars[i]; if (editing === i) editing = -1; else c.open = c.open === false; save(); render(); }
+function edit(i) { editing = editing === i ? -1 : i; if (editing === i) state.chars[i].open = true; render(); }
+function hide(i, b) {
+  const h = state.chars[i].hidden ||= [], k = h.indexOf(b);
+  k < 0 ? h.push(b) : h.splice(k, 1);
+  save(); render();
+}
+function rename(i, v) { v = v.trim(); if (v) state.chars[i].name = v; save(); render(); }
 function del(i) {
-  if (!confirm(`Remove ${state.chars[i].name}?`)) return;
-  state.chars.splice(i, 1); save(); render();
+  if (!confirm(`Delete ${state.chars[i].name} and their clears?`)) return;
+  state.chars.splice(i, 1); editing = -1; save(); render();
 }
 document.getElementById("ctAdd").addEventListener("submit", e => {
   e.preventDefault();
   const inp = document.getElementById("ctName"), name = inp.value.trim();
-  if (!name) return;
+  if (!name) return inp.focus();
   state.chars.push({ name, done: [] }); inp.value = ""; save(); render();
 });
 
@@ -120,7 +170,7 @@ function tick() {
   if (lastReset(now).toISOString() !== state.week) { state = load(); save(); render(); }
   // shortcut: countdown uses Toronto wall clock, so it is off by 1h across a DST change; the reset itself is exact.
   const m = Math.floor((next - now) / 60000), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
-  document.getElementById("ctReset").textContent = `Resets in ${d ? d + "d " : ""}${h}h ${m % 60}m`;
+  document.getElementById("ctReset").textContent = `⏰ Resets in ${d ? d + "d " : ""}${h}h ${m % 60}m`;
 }
 render(); tick(); setInterval(tick, 30000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
