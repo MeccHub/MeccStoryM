@@ -169,7 +169,9 @@
     const [np, n] = nx([p, i]), nn = nx([np, n]);
     const name = PHASES[np][n][0], after = PHASES[nn[0]][nn[1]][0];
     const tn = t + PHASES[p][i][1] * 1000; // chain from scheduled times so delays don't drift
+    const newPhase = i === 0 && (!cur || cur[0] !== p);
     cur = [p, i]; lastT = t; render();
+    if (newPhase) say(`Phase ${p}, ${PHASES[p][0][0]} now`);
     $("status").innerHTML = `Now: ${cap(PHASES[p][i][0])} · Next: <b>${cap(name)}</b> in ${PHASES[p][i][1]}s`;
     const bar = $("bar"), len = PHASES[p][i][1] * 1000;
     bar.className = name; bar.getAnimations().forEach(a => a.cancel());
@@ -484,13 +486,13 @@
         const el = ((performance.now() - lastPhase.at) / 1000) % cycle;
         let t = 0, best = 0, bd = Infinity;
         list.forEach(([n, d], i) => { if (n === "charge") { const dd = Math.min(Math.abs(t - el), cycle - Math.abs(t - el)); if (dd < bd) { bd = dd; best = i; } } t += d; });
-        setTimeout(() => jump(p, best), (delay || 0) * 1000);
+        setTimeout(() => { jump(p, best); say("Charge resync"); }, (delay || 0) * 1000);
         $("apStatus").textContent = `Charge banner: started phase ${p} at its Charge (attack ${best + 1}).`;
         return;
       }
       if (!cur || !PHASES[cur[0]].some(([n]) => n === "charge")) { $("apStatus").textContent = "Charge banner seen, but no running phase has a Charge."; return; }
       const p = cur[0], i = nearest("charge", performance.now() + (delay || 0) * 1000);
-      setTimeout(() => { const note = calibrate(p, i); jump(p, i); $("apStatus").textContent += note; }, (delay || 0) * 1000);
+      setTimeout(() => { const note = calibrate(p, i); jump(p, i); say("Charge resync"); $("apStatus").textContent += note; }, (delay || 0) * 1000);
       $("apStatus").textContent = `Charge banner: resynced to the Charge at attack ${i + 1} of phase ${p}.`;
       return;
     }
@@ -502,6 +504,7 @@
       stop();
       $("status").innerHTML = `Phase ${p} started: tap its first attack (<b>${PHASES[p][0][0]}</b>).`;
       $("apStatus").textContent = `Phase ${p} banner seen. Waiting for your tap.`;
+      say(`Phase ${p}, ${PHASES[p][0][0]} next`);
       document.querySelector(`[data-p="${p}"][data-i="0"]`)?.classList.add("next");
     } else {
       setTimeout(() => jump(p, 0), delay * 1000);
