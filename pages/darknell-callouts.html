@@ -169,9 +169,9 @@
     const [np, n] = nx([p, i]), nn = nx([np, n]);
     const name = PHASES[np][n][0], after = PHASES[nn[0]][nn[1]][0];
     const tn = t + PHASES[p][i][1] * 1000; // chain from scheduled times so delays don't drift
-    const newPhase = i === 0 && (!cur || cur[0] !== p);
+    const newPhase = !cur || cur[0] !== p; // any way into a new phase, even mid-pattern
     cur = [p, i]; lastT = t; render();
-    if (newPhase) say(`Phase ${p}, ${PHASES[p][0][0]} now`);
+    if (newPhase) say(`Phase ${p}, ${PHASES[p][i][0]} now`);
     $("status").innerHTML = `Now: ${cap(PHASES[p][i][0])} · Next: <b>${cap(name)}</b> in ${PHASES[p][i][1]}s`;
     const bar = $("bar"), len = PHASES[p][i][1] * 1000;
     bar.className = name; bar.getAnimations().forEach(a => a.cancel());
